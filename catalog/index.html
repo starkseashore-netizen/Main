@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Classic Catalog Finder</title>
+<meta name="theme-color" content="#2a5ca8">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Catalog">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+/* Layout idea: one phone-width column, stacked like a late-2000s catalog page:
+   blue banner, link strip, bordered search box, 3-up item grid, text pager. */
+:root {
+  color-scheme: light;
+  --banner-top: #5b93d6;
+  --banner-bottom: #2a5ca8;
+  --strip: #1d3f78;
+  --page: #dfe6f0;
+  --panel: #ffffff;
+  --panel-head: #e8eef7;
+  --line: #a9b8cf;
+  --ink: #1b1b1b;
+  --muted: #5d6673;
+  --link: #0a4fb0;
+  --robux: #0b7d14;
+  --limited: #1e9a2b;
+  --unique: #d81f26;
+  --warn-bg: #fff8d6;
+  --font-body: Verdana, Geneva, "DejaVu Sans", Tahoma, sans-serif;
+  --font-display: "Trebuchet MS", "Arial Black", Arial, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--page);
+  color: var(--ink);
+  font: 13px/1.45 var(--font-body);
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+button, input, select { font: inherit; color: inherit; }
+button, label, select, a { touch-action: manipulation; }
+a { color: var(--link); }
+:focus-visible { outline: 2px solid #f08a00; outline-offset: 1px; }
+[hidden] { display: none !important; }
+
+.phone {
+  max-width: 430px;
+  min-height: 100%;
+  margin: 0 auto;
+  background: var(--panel);
+  border-left: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+}
+
+/* Banner */
+.banner {
+  background: linear-gradient(var(--banner-top), var(--banner-bottom));
+  border-bottom: 1px solid #16335f;
+  padding: 10px 12px 9px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #fff;
+}
+.brick {
+  flex: none;
+  width: 34px; height: 34px;
+  background: linear-gradient(#f4443c, #c2171a);
+  border: 1px solid #7d0c0f;
+  border-radius: 4px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 1px 2px rgba(0,0,0,.4);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 5px;
+}
+.brick i {
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ff8a82, #d92a26 70%);
+  border: 1px solid #8f1114;
+}
+.banner h1 {
+  margin: 0;
+  font: bold 21px/1.05 var(--font-display);
+  letter-spacing: .2px;
+  text-shadow: 0 1px 0 #17386b, 0 2px 3px rgba(0,0,0,.35);
+}
+.banner p { margin: 2px 0 0; font-size: 10.5px; color: #dbe8fb; }
+
+/* Category strip: stays at the top of the screen while the page scrolls */
+.strip {
+  position: sticky; top: 0; z-index: 5;
+  background: var(--strip);
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-bottom: 1px solid #0f2547;
+}
+.strip::-webkit-scrollbar { display: none; }
+.strip button {
+  flex: none;
+  background: none;
+  border: 0;
+  border-right: 1px solid #3c5c93;
+  color: #e6eefc;
+  font-weight: bold;
+  font-size: 12px;
+  padding: 11px 12px;
+  cursor: pointer;
+}
+.strip button[aria-pressed="true"] { background: var(--panel); color: var(--strip); }
+
+main { padding: 10px 10px 14px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
+
+/* Classic bordered box */
+.box { border: 1px solid var(--line); background: var(--panel); }
+.box > h2 {
+  margin: 0;
+  padding: 5px 8px;
+  font: bold 12px var(--font-body);
+  background: linear-gradient(#f5f8fc, var(--panel-head));
+  border-bottom: 1px solid var(--line);
+  color: #1d3f78;
+}
+.box-body { padding: 8px; display: flex; flex-direction: column; gap: 8px; }
+
+/* Form controls use 16px text: anything smaller makes iPhones zoom the page on focus. */
+.searchrow { display: flex; gap: 6px; }
+.searchrow input, .controls select, .field select, .field input[type="number"] {
+  height: 38px;
+  min-width: 0;
+  padding: 0 8px;
+  border: 1px solid #7f8fa8;
+  border-radius: 0;
+  background: #fff;
+  font-size: 16px;
+}
+.searchrow input { flex: 1; box-shadow: inset 1px 1px 2px rgba(0,0,0,.15); }
+.btn {
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid #7d8794;
+  border-radius: 3px;
+  background: linear-gradient(#ffffff, #d9dee6);
+  font-weight: bold;
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+  user-select: none; -webkit-user-select: none;
+}
+.btn:active { background: linear-gradient(#cfd5de, #eef1f5); }
+.btn[aria-expanded="true"] { background: linear-gradient(#cfd9ea, #e9eef6); border-color: #4f6b99; }
+.btn-go {
+  display: inline-flex; align-items: center; justify-content: center;
+  height: 40px; padding: 0 16px;
+  border: 1px solid #0b5c12;
+  border-radius: 4px;
+  background: linear-gradient(#5fd067, #17901f);
+  color: #fff; font: bold 14px var(--font-display);
+  text-decoration: none;
+  text-shadow: 0 1px 0 #0b5c12;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.5);
+  cursor: pointer;
+}
+
+.controls { display: flex; gap: 6px; align-items: center; }
+.controls label { font-weight: bold; font-size: 12px; white-space: nowrap; }
+.controls select { flex: 1; }
+
+/* Filters */
+.field { display: flex; flex-direction: column; gap: 4px; }
+.field > b, fieldset > legend { font-size: 12px; font-weight: bold; color: #1d3f78; padding: 0; }
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.checks { display: flex; flex-wrap: wrap; gap: 6px; }
+.checks label {
+  display: inline-flex; align-items: center; gap: 5px;
+  border: 1px solid var(--line);
+  background: #f6f8fb;
+  padding: 7px 8px;
+  font-size: 12px;
+  cursor: pointer;
+  user-select: none; -webkit-user-select: none;
+}
+.checks input, .types input { margin: 0; width: 16px; height: 16px; flex: none; }
+.checks label:has(input:checked), .types label:has(input:checked) { background: #dbe8fb; border-color: #4f6b99; }
+.legendrow { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.legendrow b { font-size: 12px; color: #1d3f78; }
+.types {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+  max-height: 214px; overflow-y: auto; overscroll-behavior: contain;
+  border: 1px solid var(--line); background: #fff; padding: 4px;
+}
+.types label {
+  display: flex; align-items: center; gap: 6px;
+  border: 1px solid #dfe5ee; background: #f6f8fb;
+  padding: 7px 6px; font-size: 11.5px; line-height: 1.2; cursor: pointer; min-width: 0;
+  user-select: none; -webkit-user-select: none;
+}
+.types label span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.types label small { color: var(--muted); font-size: 10px; font-variant-numeric: tabular-nums; }
+.pair { display: flex; align-items: center; gap: 6px; }
+.pair > * { flex: 1; }
+.pair > span { flex: none; color: var(--muted); }
+.hint { font-size: 11px; color: var(--muted); margin: 0; }
+
+.active {
+  background: var(--warn-bg);
+  border: 1px solid #e2cf7a;
+  padding: 6px 8px;
+  font-size: 11.5px;
+  display: flex; gap: 8px; align-items: baseline; justify-content: space-between;
+}
+.linkbtn { background: none; border: 0; padding: 0; color: var(--link); text-decoration: underline; cursor: pointer; font-size: 11.5px; white-space: nowrap; }
+
+.count { font-size: 11.5px; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.count b { color: var(--ink); }
+
+/* Grid */
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.tile {
+  display: flex; flex-direction: column; gap: 3px;
+  text-align: left;
+  background: var(--panel);
+  border: 1px solid #c6cfdd;
+  padding: 4px 4px 6px;
+  cursor: pointer;
+  min-width: 0;
+  contain: layout paint;
+}
+.tile:active { border-color: var(--link); background: #f3f7fd; }
+.thumb {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  background: #fff;
+  border: 1px solid #e3e7ee;
+  overflow: hidden;
+}
+.thumb img, .thumb canvas { display: block; width: 100%; height: 100%; }
+.lim {
+  position: absolute; left: 0; bottom: 0;
+  display: flex; align-items: stretch;
+  font: bold 9px/1 Arial, sans-serif;
+  letter-spacing: .4px;
+  color: #fff;
+  box-shadow: 1px -1px 2px rgba(0,0,0,.25);
+}
+.lim span { background: var(--limited); padding: 3px 4px 3px 3px; }
+.lim em { background: var(--unique); font-style: normal; padding: 3px 4px; }
+.tile .name {
+  color: var(--link);
+  font-weight: bold;
+  font-size: 11px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  overflow: hidden;
+  min-height: 2.5em;
+}
+.price { font-size: 11px; font-weight: bold; color: var(--robux); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.price.off { color: var(--muted); font-weight: normal; }
+.price small { font-weight: normal; color: var(--muted); font-size: 10px; }
+.meta { margin-top: auto; font-size: 10px; color: var(--muted); display: flex; justify-content: space-between; gap: 4px; font-variant-numeric: tabular-nums; }
+
+.empty { border: 1px dashed var(--line); padding: 18px 12px; text-align: center; color: var(--muted); }
+
+/* Pager */
+.pager { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; }
+.pager .btn { padding: 0 10px; }
+.pager .btn:disabled { color: #9aa3ae; cursor: default; background: #eef0f3; }
+.pager span { text-align: center; flex: 1; font-variant-numeric: tabular-nums; }
+
+/* Item page */
+.crumbs { font-size: 11px; color: var(--muted); }
+.item > h2 { margin: 0; font: bold 18px/1.2 var(--font-display); text-wrap: balance; overflow-wrap: anywhere; }
+.itemtop { display: flex; gap: 10px; align-items: flex-start; }
+.itemtop .thumb { flex: none; width: 150px; border-color: var(--line); }
+.facts { margin: 0; flex: 1; min-width: 0; font-size: 11.5px; display: grid; grid-template-columns: auto 1fr; gap: 3px 8px; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; overflow-wrap: anywhere; }
+.buy { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.buy .big { font: bold 20px var(--font-display); color: var(--robux); font-variant-numeric: tabular-nums; }
+.buy .big.off { color: var(--muted); }
+.buy .sub { font-size: 11px; color: var(--muted); }
+.desc { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+.incl { margin: 0; padding-left: 18px; font-size: 12px; }
+
+.install { flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; }
+.install p { margin: 0; font-size: 11.5px; flex: 1; }
+
+footer {
+  border-top: 1px solid var(--line);
+  background: var(--panel-head);
+  padding: 10px 12px 14px;
+  font-size: 10.5px;
+  color: var(--muted);
+  text-align: center;
+}
+</style>
+</head>
+<body>
+<div class="phone">
+  <header class="banner">
+    <div class="brick" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <div>
+      <h1>Classic Catalog Finder</h1>
+      <p>Every item made by the Roblox account, in one place</p>
+    </div>
+  </header>
+  <nav class="strip" id="cats" aria-label="Categories"></nav>
+
+  <main id="browse">
+    <section class="box">
+      <h2>Search the catalog</h2>
+      <div class="box-body">
+        <form class="searchrow" id="searchform" role="search">
+          <input id="q" type="search" placeholder="Item name, e.g. Dominus" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Search items">
+          <button class="btn" type="submit">Search</button>
+        </form>
+        <div class="controls">
+          <label for="sort">Sort by</label>
+          <select id="sort">
+            <option value="fav">Most popular</option>
+            <option value="fav-asc">Least popular</option>
+            <option value="new">Newest first</option>
+            <option value="old">Oldest first</option>
+            <option value="price-asc">Price: low to high</option>
+            <option value="price-desc">Price: high to low</option>
+            <option value="rare">Rarest: fewest copies</option>
+            <option value="az">Name: A to Z</option>
+            <option value="za">Name: Z to A</option>
+          </select>
+          <button class="btn" type="button" id="filtertoggle" aria-expanded="false" aria-controls="filters">Filters</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="box" id="filters" hidden>
+      <h2>Filters</h2>
+      <div class="box-body">
+        <div class="field" id="typefield">
+          <div class="legendrow"><b id="typelabel">Item type</b><button class="linkbtn" type="button" id="typesclear" hidden>Untick all</button></div>
+          <div class="types" id="subs" role="group" aria-labelledby="typelabel"></div>
+          <p class="hint">Tick as many types as you like. With none ticked, every type is shown.</p>
+        </div>
+        <fieldset>
+          <legend>Availability</legend>
+          <div class="checks" id="avail">
+            <label><input type="checkbox" id="av-s" value="s"> On sale</label>
+            <label><input type="checkbox" id="av-f" value="f"> Free</label>
+            <label><input type="checkbox" id="av-r" value="r"> Resale only</label>
+            <label><input type="checkbox" id="av-o" value="o"> Off sale</label>
+            <label><input type="checkbox" id="av-u" value="u"> Unlisted</label>
+          </div>
+          <p class="hint">Unlisted items have no listing in the Marketplace shop: they were never priced, or are sold only inside experiences.</p>
+        </fieldset>
+        <fieldset>
+          <legend>Limited</legend>
+          <div class="checks" id="lim">
+            <label><input type="checkbox" id="lm-1" value="1"> Limited</label>
+            <label><input type="checkbox" id="lm-2" value="2"> Limited U</label>
+            <label><input type="checkbox" id="lm-0" value="0"> Not limited</label>
+          </div>
+        </fieldset>
+        <div class="field">
+          <b>Price in Robux</b>
+          <div class="pair">
+            <input type="number" id="pmin" min="0" inputmode="numeric" placeholder="Min" aria-label="Minimum price">
+            <span>to</span>
+            <input type="number" id="pmax" min="0" inputmode="numeric" placeholder="Max" aria-label="Maximum price">
+          </div>
+        </div>
+        <div class="field">
+          <b>Release year</b>
+          <div class="pair">
+            <select id="y0" aria-label="From year"></select>
+            <span>to</span>
+            <select id="y1" aria-label="To year"></select>
+          </div>
+        </div>
+        <div class="checks">
+          <label><input type="checkbox" id="indesc"> Also search descriptions</label>
+        </div>
+        <div><button class="btn" type="button" id="reset">Clear all filters</button></div>
+      </div>
+    </section>
+
+    <div class="active" id="active" hidden><span id="activetext"></span><button class="linkbtn" type="button" id="clear2">Clear</button></div>
+
+    <div class="count" id="count" aria-live="polite"><span>Loading the catalog…</span></div>
+    <div class="grid" id="grid"></div>
+    <div class="pager" id="pager" hidden>
+      <button class="btn" type="button" id="first" aria-label="First page">«</button>
+      <button class="btn" type="button" id="prev">‹ Prev</button>
+      <span id="pageinfo"></span>
+      <button class="btn" type="button" id="next">Next ›</button>
+      <button class="btn" type="button" id="last" aria-label="Last page">»</button>
+    </div>
+
+    <section class="box" id="install" hidden>
+      <h2>Put this on your home screen</h2>
+      <div class="box-body install">
+        <p id="installtext"></p>
+        <button class="btn" type="button" id="installbtn" hidden>Install</button>
+        <button class="linkbtn" type="button" id="installhide">Hide</button>
+      </div>
+    </section>
+  </main>
+
+  <main id="item" class="item" hidden></main>
+
+  <footer>
+    <span id="snap"></span><br>
+    Unofficial fan-made tool. Not affiliated with or endorsed by Roblox Corporation.
+  </footer>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var SHEET = 100, COLS = 10, CELL = 128, PER_PAGE = 24;
+  var CATS = [
+    { id: "all", label: "All" },
+    { id: "acc", label: "Accessories", tax: ["Head Accessories", "Full Masks", "Hair", "Face Accessories", "Neck Accessories", "Shoulder Accessories", "Front Accessories", "Back Accessories", "Waist Accessories"] },
+    { id: "bun", label: "Bundles", tax: ["Characters", "Heads", "Animation Bundle", "Shoes"] },
+    { id: "gear", label: "Gear", tax: ["Gear"] },
+    { id: "clo", label: "Clothing", tax: ["Classic Shirts", "Classic T-Shirts", "Classic Pants", "Jacket", "Sweater", "Shirt", "T-Shirt", "Pants", "Shorts", "Dresses & Skirts", "Bodysuit"] },
+    { id: "emo", label: "Emotes", tax: ["Emotes"] },
+    { id: "more", label: "More", tax: null }
+  ];
+  var AV = { s: "On sale", f: "Free", r: "Resale only", o: "Off sale", u: "Unlisted" };
+  var LM = { 0: "Not limited", 1: "Limited", 2: "Limited U" };
+  var $ = function (id) { return document.getElementById(id); };
+  var items = [], view = [], mode = "sheets";
+  var details = null, detailsReady = null, ldesc = null;
+  var st = { cat: "all", subs: {}, q: "", sort: "fav", av: {}, lm: {}, pmin: null, pmax: null, y0: null, y1: null, indesc: false, page: 0 };
+  var current = null, scrollBack = 0;
+
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function num(n) { return n.toLocaleString("en-US"); }
+  function compact(n) {
+    if (n >= 1e12) return (n / 1e12).toFixed(n >= 1e13 ? 0 : 1) + "T";
+    if (n >= 1e9) return (n / 1e9).toFixed(n >= 1e10 ? 0 : 1) + "B";
+    if (n >= 1e6) return (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + "M";
+    if (n >= 1e3) return (n / 1e3).toFixed(n >= 1e4 ? 0 : 1) + "K";
+    return String(n);
+  }
+  function date(d) {
+    var m = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    return m[+d.slice(5, 7) - 1] + " " + (+d.slice(8, 10)) + ", " + d.slice(0, 4);
+  }
+
+  /* Thumbnails. "files" mode: one small image per item. "sheets" mode: 100 items
+     share a sheet, and each tile gets its own small canvas cut from it, so the
+     browser never keeps more than a few full sheets in memory. */
+  var sheetCache = {}, sheetOrder = [];
+  function loadSheet(s) {
+    if (!sheetCache[s]) {
+      sheetCache[s] = new Promise(function (ok, fail) {
+        var im = new Image();
+        im.decoding = "async";
+        im.onload = function () { ok(im); };
+        im.onerror = function () { delete sheetCache[s]; fail(); };
+        im.src = "t/" + ("00" + s).slice(-3) + ".webp";
+      });
+      sheetOrder.push(s);
+      if (sheetOrder.length > 8) delete sheetCache[sheetOrder.shift()];
+    }
+    return sheetCache[s];
+  }
+  function thumbSrc(it) { return "i/" + it.key + ".webp"; }
+  function thumbHtml(it) {
+    var inner = mode === "files"
+      ? '<img src="' + thumbSrc(it) + '" alt="" width="' + CELL + '" height="' + CELL + '" decoding="async">'
+      : '<canvas width="' + CELL + '" height="' + CELL + '" data-t="' + it.i + '"></canvas>';
+    return '<div class="thumb">' + inner + limBadge(it) + "</div>";
+  }
+  function paintThumbs(root) {
+    Array.prototype.forEach.call(root.querySelectorAll("canvas[data-t]"), function (cv) {
+      var i = +cv.dataset.t, p = i % SHEET;
+      loadSheet(Math.floor(i / SHEET)).then(function (im) {
+        cv.getContext("2d").drawImage(im, (p % COLS) * CELL, Math.floor(p / COLS) * CELL, CELL, CELL, 0, 0, CELL, CELL);
+      }, function () {});
+    });
+  }
+  // Fetch the next page's pictures while the phone is idle, so paging feels instant.
+  function warmNext() {
+    if (mode !== "files" || (navigator.connection && navigator.connection.saveData)) return;
+    var next = view.slice((st.page + 1) * PER_PAGE, (st.page + 2) * PER_PAGE);
+    (window.requestIdleCallback || function (f) { setTimeout(f, 300); })(function () {
+      next.forEach(function (it) { new Image().src = thumbSrc(it); });
+    });
+  }
+
+  function limBadge(it) {
+    if (!it.lim) return "";
+    return '<div class="lim"><span>LIMITED</span>' + (it.lim === 2 ? "<em>U</em>" : "") + "</div>";
+  }
+  // The price a buyer would pay today, or null when the item cannot be bought.
+  function livePrice(it) {
+    if (it.st === "f") return 0;
+    if (it.st === "r") return it.resale;
+    if (it.st === "s" || it.st === "x") return it.price;
+    return null;
+  }
+  // Tiles are narrow, so prices of ten million and up are shortened there.
+  function short(n) { return n >= 1e7 ? compact(n) : num(n); }
+  function priceHtml(it) {
+    if (it.st === "f") return '<div class="price">Free</div>';
+    if (it.st === "s") return '<div class="price">R$ ' + short(it.price) + "</div>";
+    if (it.st === "r") return '<div class="price">R$ ' + short(it.resale) + " <small>resale</small></div>";
+    if (it.st === "o") return '<div class="price off">Off sale</div>';
+    return '<div class="price off">Unlisted</div>';
+  }
+
+  function catOf(tax) {
+    for (var i = 1; i < CATS.length - 1; i++) if (CATS[i].tax.indexOf(tax) >= 0) return CATS[i].id;
+    return "more";
+  }
+
+  function load(rows) {
+    items = rows.map(function (r, i) {
+      var it = {
+        i: i, key: r[0], name: r[1], tax: r[2], st: r[3], lim: r[4], price: r[5], resale: r[6], fav: r[7],
+        date: r[8], qty: r[9], lname: r[1].toLowerCase(), cat: catOf(r[2]), year: +r[8].slice(0, 4)
+      };
+      it.live = livePrice(it);
+      it.av = it.st === "x" ? "u" : it.st;
+      return it;
+    });
+    // Sort keys worked out once, so changing the sort only compares numbers.
+    items.slice().sort(function (a, b) { return a.lname < b.lname ? -1 : a.lname > b.lname ? 1 : a.i - b.i; })
+      .forEach(function (it, n) { it.nameRank = n; });
+    items.slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : b.i - a.i; })
+      .forEach(function (it, n) { it.dateRank = n; });
+    var lo = items.reduce(function (m, it) { return Math.min(m, it.year); }, 9999);
+    var hi = items.reduce(function (m, it) { return Math.max(m, it.year); }, 0), opts = "";
+    for (var y = lo; y <= hi; y++) opts += "<option>" + y + "</option>";
+    $("y0").innerHTML = '<option value="">Earliest</option>' + opts;
+    $("y1").innerHTML = '<option value="">Latest</option>' + opts;
+    $("cats").innerHTML = CATS.map(function (c) {
+      return '<button type="button" data-cat="' + c.id + '" aria-pressed="' + (c.id === st.cat) + '">' + c.label + "</button>";
+    }).join("");
+    fillTypes();
+    apply();
+  }
+
+  function fillTypes() {
+    var counts = {};
+    items.forEach(function (it) { if (st.cat === "all" || it.cat === st.cat) counts[it.tax] = (counts[it.tax] || 0) + 1; });
+    var names = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; });
+    $("typefield").hidden = names.length < 2;
+    $("subs").innerHTML = names.map(function (n, k) {
+      return '<label><input type="checkbox" id="ty-' + k + '" value="' + esc(n) + '"' + (st.subs[n] ? " checked" : "") + "><span>" + esc(n) +
+        "</span><small>" + num(counts[n]) + "</small></label>";
+    }).join("");
+  }
+
+  function sorter() {
+    switch (st.sort) {
+      case "fav-asc": return function (a, b) { return a.fav - b.fav || a.i - b.i; };
+      case "new": return function (a, b) { return b.dateRank - a.dateRank; };
+      case "old": return function (a, b) { return a.dateRank - b.dateRank; };
+      case "price-asc": return function (a, b) { return (a.live == null) - (b.live == null) || a.live - b.live || a.i - b.i; };
+      case "price-desc": return function (a, b) { return (a.live == null) - (b.live == null) || b.live - a.live || a.i - b.i; };
+      case "rare": return function (a, b) { return (a.qty || Infinity) - (b.qty || Infinity) || a.i - b.i; };
+      case "az": return function (a, b) { return a.nameRank - b.nameRank; };
+      case "za": return function (a, b) { return b.nameRank - a.nameRank; };
+      default: return null; // the file is stored most popular first
+    }
+  }
+
+  function apply() {
+    var words = st.q.toLowerCase().split(/\s+/).filter(Boolean);
+    var subOn = Object.keys(st.subs).length > 0, avOn = Object.keys(st.av).length > 0, lmOn = Object.keys(st.lm).length > 0;
+    var priced = st.pmin != null || st.pmax != null;
+    var descs = st.indesc && words.length ? ldesc : null;
+    view = items.filter(function (it) {
+      if (st.cat !== "all" && it.cat !== st.cat) return false;
+      if (subOn && !st.subs[it.tax]) return false;
+      if (avOn && !st.av[it.av]) return false;
+      if (lmOn && !st.lm[it.lim]) return false;
+      if (st.y0 && it.year < st.y0) return false;
+      if (st.y1 && it.year > st.y1) return false;
+      if (priced) {
+        var p = it.live == null ? it.price : it.live;
+        if (p == null) return false;
+        if (st.pmin != null && p < st.pmin) return false;
+        if (st.pmax != null && p > st.pmax) return false;
+      }
+      for (var w = 0; w < words.length; w++) {
+        if (it.lname.indexOf(words[w]) < 0 && !(descs && descs[it.i].indexOf(words[w]) >= 0)) return false;
+      }
+      return true;
+    });
+    var cmp = sorter();
+    if (cmp) view.sort(cmp);
+    render();
+  }
+
+  function activeList() {
+    var a = [], types = Object.keys(st.subs);
+    if (types.length > 2) a.push(types.length + " item types"); else a = a.concat(types);
+    Object.keys(st.av).forEach(function (k) { a.push(AV[k]); });
+    Object.keys(st.lm).forEach(function (k) { a.push(LM[k]); });
+    if (st.pmin != null || st.pmax != null) a.push("R$ " + (st.pmin != null ? num(st.pmin) : "0") + (st.pmax != null ? " to " + num(st.pmax) : " and up"));
+    if (st.y0 || st.y1) a.push((st.y0 || "earliest") + " to " + (st.y1 || "latest"));
+    if (st.indesc) a.push("descriptions");
+    return a;
+  }
+
+  function render() {
+    var pages = Math.max(1, Math.ceil(view.length / PER_PAGE));
+    if (st.page >= pages) st.page = pages - 1;
+    var from = st.page * PER_PAGE, slice = view.slice(from, from + PER_PAGE);
+    var act = activeList();
+    $("active").hidden = !act.length;
+    $("activetext").textContent = "Filters: " + act.join(", ");
+    $("filtertoggle").textContent = act.length ? "Filters (" + act.length + ")" : "Filters";
+    $("typesclear").hidden = !Object.keys(st.subs).length;
+    $("count").innerHTML = view.length
+      ? "<span>Showing <b>" + num(from + 1) + "–" + num(from + slice.length) + "</b> of <b>" + num(view.length) + "</b> items</span>" +
+        (st.q ? "<span>for “" + esc(st.q) + "”</span>" : "")
+      : "<span>No items match.</span>";
+    $("grid").innerHTML = slice.length ? slice.map(function (it) {
+      return '<button type="button" class="tile" data-i="' + it.i + '">' + thumbHtml(it) +
+        '<div class="name">' + esc(it.name) + "</div>" + priceHtml(it) +
+        '<div class="meta"><span>★ ' + compact(it.fav) + "</span><span>" + it.year + "</span></div></button>";
+    }).join("") : '<div class="empty" style="grid-column:1/-1">Nothing in the catalog matches this search. Try fewer words, or clear the filters.</div>';
+    paintThumbs($("grid"));
+    $("pager").hidden = pages < 2;
+    $("pageinfo").textContent = "Page " + num(st.page + 1) + " of " + num(pages);
+    $("first").disabled = $("prev").disabled = st.page === 0;
+    $("last").disabled = $("next").disabled = st.page >= pages - 1;
+    warmNext();
+  }
+
+  /* Item page. Opening it adds #item to the address, so the phone's Back
+     button or swipe returns to the results instead of leaving the app. */
+  function detailHtml(it) {
+    if (!details) return '<section class="box"><h2>Description</h2><div class="box-body"><p class="desc">Loading…</p></div></section>';
+    var d = details[it.i] || [""], incl = d[1] || [];
+    return '<section class="box"><h2>Description</h2><div class="box-body"><p class="desc">' + (d[0] ? esc(d[0]) : "No description.") + "</p></div></section>" +
+      (incl.length ? '<section class="box"><h2>Included in this bundle (' + incl.length + ')</h2><div class="box-body"><ul class="incl">' +
+        incl.map(function (n) { return "<li>" + esc(n) + "</li>"; }).join("") + "</ul></div></section>" : "");
+  }
+  function buildItem(it) {
+    var kind = it.key.charAt(0) === "B" ? "bundles" : "catalog", id = it.key.slice(1);
+    var cat = CATS.filter(function (c) { return c.id === it.cat; })[0].label;
+    var big, sub = "";
+    if (it.st === "f") big = '<div class="big">Free</div>';
+    else if (it.st === "s") big = '<div class="big">R$ ' + num(it.price) + "</div>";
+    else if (it.st === "r") { big = '<div class="big">R$ ' + num(it.resale) + "</div>"; sub = "Lowest resale price" + (it.price ? ". Originally R$ " + num(it.price) : ""); }
+    else if (it.st === "o") { big = '<div class="big off">Off sale</div>'; sub = it.price ? "Last listed at R$ " + num(it.price) : it.price === 0 ? "Last listed as free" : ""; }
+    else { big = '<div class="big off">Unlisted</div>'; sub = it.st === "x" ? "Sold only inside experiences" + (it.price ? ", R$ " + num(it.price) : "") : "Never listed for sale"; }
+    var facts = "<dt>Creator</dt><dd>Roblox</dd><dt>Type</dt><dd>" + esc(it.tax) + "</dd><dt>Released</dt><dd>" + date(it.date) + "</dd>" +
+      "<dt>Favorites</dt><dd>" + num(it.fav) + "</dd>" +
+      (it.lim ? "<dt>Limited</dt><dd>" + LM[it.lim] + "</dd>" : "") +
+      (it.qty ? "<dt>Copies</dt><dd>" + num(it.qty) + "</dd>" : "") +
+      "<dt>ID</dt><dd>" + id + "</dd>";
+    $("item").innerHTML =
+      '<div><button class="btn" type="button" id="back">‹ Back to results</button></div>' +
+      '<div class="crumbs">Catalog › ' + esc(cat) + " › " + esc(it.tax) + "</div>" +
+      "<h2>" + esc(it.name) + "</h2>" +
+      '<div class="itemtop">' + thumbHtml(it) + '<dl class="facts">' + facts + "</dl></div>" +
+      '<section class="box"><div class="box-body buy"><div>' + big + (sub ? '<div class="sub">' + sub + "</div>" : "") + "</div>" +
+      '<a class="btn-go" href="https://www.roblox.com/' + kind + "/" + id + '/" target="_blank" rel="noopener">View on Roblox ›</a></div></section>' +
+      '<div id="detail">' + detailHtml(it) + "</div>";
+    paintThumbs($("item"));
+    if (!details) detailsReady.then(function () { if (current === it && $("detail")) $("detail").innerHTML = detailHtml(it); });
+  }
+  function syncView() {
+    var want = location.hash === "#item" && current;
+    if (want && $("item").hidden) {
+      scrollBack = window.scrollY;
+      $("browse").hidden = true;
+      $("item").hidden = false;
+      window.scrollTo(0, 0);
+    } else if (!want && !$("item").hidden) {
+      $("item").hidden = true;
+      $("browse").hidden = false;
+      window.scrollTo(0, scrollBack);
+      current = null;
+    }
+  }
+  function openItem(it) {
+    current = it;
+    buildItem(it);
+    if (location.hash !== "#item") location.hash = "item";
+    syncView();
+  }
+  function closeItem() {
+    if (location.hash === "#item") {
+      history.back();
+      // If the host swallowed the history step, fall back to closing in place.
+      setTimeout(function () { if (!$("item").hidden) { current = null; syncView(); } }, 250);
+    } else { current = null; syncView(); }
+  }
+  window.addEventListener("hashchange", syncView);
+
+  function go(page) {
+    st.page = page;
+    render();
+    var top = $("count").getBoundingClientRect().top + window.scrollY - 50;
+    if (window.scrollY > top) window.scrollTo(0, top);
+  }
+  function changed() { st.page = 0; apply(); }
+  function intOrNull(v) { v = parseInt(v, 10); return isNaN(v) || v < 0 ? null : v; }
+  function readChecks(boxId) {
+    var o = {};
+    Array.prototype.forEach.call($(boxId).querySelectorAll("input:checked"), function (c) { o[c.value] = true; });
+    return o;
+  }
+  function readFilters() {
+    st.subs = readChecks("subs");
+    st.av = readChecks("avail"); st.lm = readChecks("lim");
+    st.pmin = intOrNull($("pmin").value); st.pmax = intOrNull($("pmax").value);
+    st.y0 = intOrNull($("y0").value); st.y1 = intOrNull($("y1").value);
+    st.indesc = $("indesc").checked;
+    // Descriptions live in a second file; wait for it the first time they are searched.
+    if (st.indesc && !ldesc) {
+      detailsReady.then(function () {
+        ldesc = details.map(function (d) { return (d[0] || "").toLowerCase(); });
+        changed();
+      });
+    } else changed();
+  }
+  function clearFilters() {
+    st.subs = {}; st.av = {}; st.lm = {}; st.pmin = st.pmax = st.y0 = st.y1 = null; st.indesc = false;
+    Array.prototype.forEach.call($("filters").querySelectorAll("input[type=checkbox]"), function (c) { c.checked = false; });
+    $("pmin").value = $("pmax").value = $("y0").value = $("y1").value = "";
+    changed();
+  }
+
+  $("cats").addEventListener("click", function (e) {
+    var b = e.target.closest("button"); if (!b) return;
+    st.cat = b.dataset.cat; st.subs = {};
+    Array.prototype.forEach.call($("cats").children, function (c) { c.setAttribute("aria-pressed", String(c === b)); });
+    if (!$("item").hidden) closeItem();
+    fillTypes(); changed();
+  });
+  $("searchform").addEventListener("submit", function (e) { e.preventDefault(); st.q = $("q").value.trim(); $("q").blur(); changed(); });
+  var typing;
+  $("q").addEventListener("input", function () {
+    clearTimeout(typing);
+    typing = setTimeout(function () { st.q = $("q").value.trim(); changed(); }, 200);
+  });
+  $("sort").addEventListener("change", function () { st.sort = this.value; changed(); });
+  $("filtertoggle").addEventListener("click", function () {
+    var open = $("filters").hidden;
+    $("filters").hidden = !open;
+    this.setAttribute("aria-expanded", String(open));
+  });
+  $("filters").addEventListener("change", readFilters);
+  $("typesclear").addEventListener("click", function () {
+    Array.prototype.forEach.call($("subs").querySelectorAll("input"), function (c) { c.checked = false; });
+    readFilters();
+  });
+  $("reset").addEventListener("click", clearFilters);
+  $("clear2").addEventListener("click", clearFilters);
+  $("grid").addEventListener("click", function (e) {
+    var t = e.target.closest(".tile"); if (t) openItem(items[+t.dataset.i]);
+  });
+  // A picture that fails to load leaves a clean white tile instead of a broken-image icon.
+  document.addEventListener("error", function (e) { if (e.target.tagName === "IMG" && e.target.closest(".thumb")) e.target.remove(); }, true);
+  $("item").addEventListener("click", function (e) { if (e.target.closest("#back")) closeItem(); });
+  $("first").addEventListener("click", function () { go(0); });
+  $("prev").addEventListener("click", function () { go(st.page - 1); });
+  $("next").addEventListener("click", function () { go(st.page + 1); });
+  $("last").addEventListener("click", function () { go(Math.ceil(view.length / PER_PAGE) - 1); });
+
+  fetch("items.json").then(function (r) {
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return r.json();
+  }).then(function (rows) {
+    var head = rows.shift();
+    mode = head[1] || "sheets";
+    load(rows);
+    $("snap").textContent = num(items.length) + " items. Catalog snapshot taken " + date(head[0]) + ".";
+    detailsReady = fetch("details.json").then(function (r) { return r.json(); }).then(function (d) { details = d; }, function () { details = []; });
+  }).catch(function () {
+    $("count").innerHTML = "<span>The catalog data did not load. Check your connection and reload.</span>";
+  });
+
+  /* Home-screen install. Only offered when the page is open on its own in a
+     phone browser, not inside another app's frame and not once installed. */
+  (function () {
+    var framed = true;
+    try { framed = window.self !== window.top; } catch (e) {}
+    if (framed || !/^https?:$/.test(location.protocol)) return;
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(function () {});
+    var installed = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+    var hiddenBefore = false;
+    try { hiddenBefore = localStorage.getItem("ccf-install-hidden") === "1"; } catch (e) {}
+    if (installed || hiddenBefore) return;
+    var ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    var prompt = null;
+    function show(text, withButton) {
+      $("installtext").textContent = text;
+      $("installbtn").hidden = !withButton;
+      $("install").hidden = false;
+    }
+    if (ios) show("In Safari, tap the Share button, then “Add to Home Screen”. It then opens full screen like any other app.", false);
+    window.addEventListener("beforeinstallprompt", function (e) {
+      e.preventDefault(); prompt = e;
+      show("Install it to open full screen from your home screen, with no browser bars.", true);
+    });
+    $("installbtn").addEventListener("click", function () {
+      if (!prompt) return;
+      prompt.prompt();
+      prompt.userChoice.then(function () { $("install").hidden = true; }, function () {});
+    });
+    window.addEventListener("appinstalled", function () { $("install").hidden = true; });
+    $("installhide").addEventListener("click", function () {
+      $("install").hidden = true;
+      try { localStorage.setItem("ccf-install-hidden", "1"); } catch (e) {}
+    });
+  })();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+{
+  "name": "Classic Catalog Finder",
+  "short_name": "Catalog",
+  "description": "Search every item made by the Roblox account. Unofficial fan-made tool.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#dfe6f0",
+  "theme_color": "#2a5ca8",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
