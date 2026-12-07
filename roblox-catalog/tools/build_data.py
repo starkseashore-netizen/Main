@@ -1,15 +1,21 @@
 #!/usr/bin/env python3
 """Turn OUT_DIR/raw.json and OUT_DIR/thumbs into the files the page loads.
 
-Usage: python3 build_data.py OUT_DIR APP_DIR
-Writes APP_DIR/items.json (one record per line, most favorited first; the first
-line is the snapshot date) and APP_DIR/t/NNN.webp sprite sheets. Item number i
-sits in sheet i // 100 at cell i % 100, so the page needs no thumbnail index.
+Usage: python3 build_data.py OUT_DIR APP_DIR [--files]
+Writes, most favorited item first and one record per line:
+  APP_DIR/items.json    what the list needs; line one is [snapshot date, thumbnail mode]
+  APP_DIR/details.json  [description, bundle contents] per item, loaded after the list
+Thumbnails come in one of two layouts:
+  sheets (default)  APP_DIR/t/NNN.webp, 100 items a sheet: item i sits in sheet
+                    i // 100 at cell i % 100. For hosts that cap the file count.
+  --files           APP_DIR/i/<key>.webp, one small image per item. Loads far
+                    less per page; use it wherever thousands of files are fine.
 """
 import datetime, json, os, shutil, sys
 from PIL import Image, ImageDraw
 
 OUT, APP = sys.argv[1], sys.argv[2]
+FILES = "--files" in sys.argv[3:]
 CELL, COLS = 128, 10
 # Pieces that only exist inside a bundle; the page does not list them.
 PARTS = {27, 28, 29, 30, 31, 48, 49, 50, 51, 52, 53, 54, 55, 56, 70, 71, 78, 79}
@@ -48,9 +54,7 @@ def record(x):
         x.get("favoriteCount") or 0,
         (x.get("itemCreatedUtc") or "1970-01-01")[:10],
         x.get("totalQuantity") or 0,
-        (x.get("description") or "").strip(),
-        incl,
-    ]
+    ], [(x.get("description") or "").strip()] + ([incl] if incl else [])
 
 
 def blank():
@@ -61,36 +65,56 @@ def blank():
     return im
 
 
+def cell(key):
+    """The item's thumbnail on white, or None when Roblox had no image for it."""
+    try:
+        im = Image.open(os.path.join(OUT, "thumbs", key + ".webp")).convert("RGBA").resize((CELL, CELL), Image.LANCZOS)
+    except Exception:
+        return None
+    flat = Image.new("RGBA", (CELL, CELL), (255, 255, 255, 255))
+    flat.alpha_composite(im)
+    return flat.convert("RGB")
+
+
+def write_lines(path, records):
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("[\n" + ",\n".join(json.dumps(r, ensure_ascii=False, separators=(",", ":")) for r in records) + "\n]\n")
+
+
 def main():
     raw = json.load(open(os.path.join(OUT, "raw.json")))
-    rows = sorted((record(x) for x in raw.values() if x.get("assetType") not in PARTS),
-                  key=lambda r: (-r[7], r[0]))
+    pairs = sorted((record(x) for x in raw.values() if x.get("assetType") not in PARTS),
+                   key=lambda p: (-p[0][7], p[0][0]))
+    rows = [p[0] for p in pairs]
     os.makedirs(APP, exist_ok=True)
-    with open(os.path.join(APP, "items.json"), "w", encoding="utf-8") as f:
-        f.write("[\n" + json.dumps([datetime.date.today().isoformat()]))
-        for r in rows:
-            f.write(",\n" + json.dumps(r, ensure_ascii=False, separators=(",", ":")))
-        f.write("\n]\n")
+    head = [datetime.date.today().isoformat(), "files" if FILES else "sheets"]
+    write_lines(os.path.join(APP, "items.json"), [head] + rows)
+    write_lines(os.path.join(APP, "details.json"), [p[1] for p in pairs])
 
-    tdir = os.path.join(APP, "t")
-    shutil.rmtree(tdir, ignore_errors=True)
+    for d in ("t", "i"):
+        shutil.rmtree(os.path.join(APP, d), ignore_errors=True)
+    tdir = os.path.join(APP, "i" if FILES else "t")
     os.makedirs(tdir)
-    missing, empty = 0, blank()
-    for s in range(0, len(rows), PER):
-        sheet = Image.new("RGB", (COLS * CELL, COLS * CELL), (255, 255, 255))
-        for n, r in enumerate(rows[s:s + PER]):
-            path = os.path.join(OUT, "thumbs", r[0] + ".webp")
-            try:
-                im = Image.open(path).convert("RGBA").resize((CELL, CELL), Image.LANCZOS)
-                cell = Image.new("RGBA", (CELL, CELL), (255, 255, 255, 255))
-                cell.alpha_composite(im)
-                cell = cell.convert("RGB")
-            except Exception:
-                cell, missing = empty, missing + 1
-            sheet.paste(cell, ((n % COLS) * CELL, (n // COLS) * CELL))
-        sheet.save(os.path.join(tdir, f"{s // PER:03d}.webp"), "WEBP", quality=72, method=6)
+    missing = 0
+    if FILES:
+        for r in rows:
+            im = cell(r[0])
+            if im is None:
+                missing += 1
+            else:
+                im.save(os.path.join(tdir, r[0] + ".webp"), "WEBP", quality=76, method=6)
+    else:
+        empty = blank()
+        for s in range(0, len(rows), PER):
+            sheet = Image.new("RGB", (COLS * CELL, COLS * CELL), (255, 255, 255))
+            for n, r in enumerate(rows[s:s + PER]):
+                im = cell(r[0])
+                if im is None:
+                    im, missing = empty, missing + 1
+                sheet.paste(im, ((n % COLS) * CELL, (n // COLS) * CELL))
+            sheet.save(os.path.join(tdir, f"{s // PER:03d}.webp"), "WEBP", quality=72, method=6)
     size = sum(os.path.getsize(os.path.join(tdir, f)) for f in os.listdir(tdir))
-    print(f"{len(rows)} items, {len(os.listdir(tdir))} sheets, {size / 1e6:.1f} MB, {missing} without a thumbnail")
+    print(f"{len(rows)} items, {len(os.listdir(tdir))} thumbnail files, {size / 1e6:.1f} MB, {missing} without a thumbnail")
 
 
 if __name__ == "__main__":
