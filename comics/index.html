@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Longbox comic reader</title>
+<meta name="claude:search" content="A phone comic book reader and library. Add comic files (CBZ, CBR, PDF or images), keep them on the device as a simple grid of covers grouped by series, and read page by page or zoomed panel by panel. Clean black and white design in light and dark. Similar to a guided view comics app.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121212" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Longbox">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<script src="js/look.js"></script>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+
+<main id="library">
+  <header>
+    <h1>Longbox</h1>
+    <button id="find" class="ic" aria-label="Search" aria-expanded="false"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
+    <button id="open-settings" class="ic" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M3 7h10M19 7h2M3 17h2M11 17h10"/><circle cx="16" cy="7" r="2.75"/><circle cx="8" cy="17" r="2.75"/></svg></button>
+    <button id="add" class="ic" aria-label="Add comics"><svg viewBox="0 0 24 24"><path d="M12 4.5v15M4.5 12h15"/></svg></button>
+    <input id="files" type="file" multiple hidden>
+  </header>
+  <input id="search" type="search" placeholder="Search" aria-label="Search your comics" autocomplete="off" hidden>
+  <section id="now" hidden></section>
+  <div id="shelves"></div>
+</main>
+
+<div id="tray" role="status" hidden></div>
+<div id="drop" hidden>Drop to add</div>
+
+<dialog id="details" aria-labelledby="details-title"></dialog>
+<dialog id="settings" aria-labelledby="settings-title">
+  <h2 id="settings-title" tabindex="-1" autofocus>Settings</h2>
+  <div class="row"><span>Appearance</span><div class="seg" id="look" role="group" aria-label="Appearance"><button data-look="auto">Auto</button><button data-look="light">Light</button><button data-look="dark">Dark</button></div></div>
+  <label class="row"><span>Sort by</span><select id="sort"><option value="read">Last read</option><option value="name">Title</option><option value="added">Newest</option></select></label>
+  <label class="row"><span>Open in panel view</span><input type="checkbox" class="switch" id="set-panel"></label>
+  <label class="row"><span>Show the whole page first<small>Before the first panel</small></span><input type="checkbox" class="switch" id="set-whole"></label>
+  <label class="row"><span>Hide the rest of the page<small>In panel view</small></span><input type="checkbox" class="switch" id="set-hide"></label>
+  <label class="row"><span>Read right to left<small>For new comics</small></span><input type="checkbox" class="switch" id="set-rtl"></label>
+  <div id="install"></div>
+  <p id="space"></p>
+  <button id="no-samples" class="plain" hidden>Remove sample comics</button>
+  <button class="main wide" data-close>Done</button>
+</dialog>
+
+<section id="reader" aria-label="Comic reader" hidden>
+  <div id="stage"></div>
+  <div id="hint" hidden>Swipe, or tap the sides, to move.<br>Tap the middle for controls.</div>
+  <div class="bar above">
+    <button id="close" class="ic" aria-label="Back to library"><svg viewBox="0 0 24 24"><path d="M14.5 5l-7 7 7 7"/></svg></button>
+    <div id="name"></div>
+    <button id="fix" class="ic" aria-label="Edit panels on this page"><svg viewBox="0 0 24 24"><path d="M4.5 4.5h15v15h-15zM4.5 11h15M12 11v8.5"/></svg></button>
+  </div>
+  <div class="bar below">
+    <div id="strip" aria-label="Pages"></div>
+    <div class="deck">
+      <button id="prev" class="sr" aria-label="Previous"></button>
+      <div id="where" aria-live="polite"></div>
+      <div class="modes" role="group" aria-label="Reading view"><button id="by-page">Page</button><button id="by-panel">Panel</button></div>
+      <button id="next" class="sr" aria-label="Next"></button>
+    </div>
+  </div>
+</section>
+
+<section id="editor" aria-label="Edit panels" hidden>
+  <div class="ebar"><button id="e-cancel">Cancel</button><strong>Edit panels</strong><button id="e-save">Save</button></div>
+  <div id="board"></div>
+  <div class="ebar tools"><button id="e-add">Add</button><button id="e-del">Delete</button><button id="e-up">Earlier</button><button id="e-down">Later</button><button id="e-auto" aria-label="Find panels automatically">Auto</button></div>
+</section>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
