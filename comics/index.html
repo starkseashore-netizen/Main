@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <title>Longbox comic reader</title>
-<meta name="claude:search" content="A phone comic book reader and library. Add comic files (CBZ, CBR, PDF or images), flick through the covers in a cardboard long box or see them on shop shelves, and read page by page or zoomed panel by panel. The whole screen takes its bright color from the comic at the front. Similar to a guided view comics app.">
+<meta name="claude:search" content="A phone comic book reader and library. Add comic files (CBZ, CBR, PDF or images), keep them on the device as a simple grid of covers grouped by series, and read page by page or zoomed panel by panel. Clean black and white design in light and dark. Similar to a guided view comics app.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#ffcf1f">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121212" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Longbox">
@@ -18,69 +19,50 @@
 <body>
 
 <main id="library">
-  <div id="dots" aria-hidden="true"></div>
   <header>
     <h1>Longbox</h1>
-    <button id="view" class="ic"></button>
-    <button id="open-settings" class="ic" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M3 7h9M18 7h3M3 17h3M12 17h9"/><circle cx="15" cy="7" r="3"/><circle cx="9" cy="17" r="3"/></svg></button>
-    <button id="add"><svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg>Add</button>
+    <button id="find" class="ic" aria-label="Search" aria-expanded="false"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
+    <button id="open-settings" class="ic" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M3 7h10M19 7h2M3 17h2M11 17h10"/><circle cx="16" cy="7" r="2.75"/><circle cx="8" cy="17" r="2.75"/></svg></button>
+    <button id="add" class="ic" aria-label="Add comics"><svg viewBox="0 0 24 24"><path d="M12 4.5v15M4.5 12h15"/></svg></button>
     <input id="files" type="file" multiple hidden>
   </header>
-
-  <section id="box" aria-label="Your comics">
-    <div id="stack"></div>
-    <div id="front">
-      <div id="label">
-        <div><h2 id="l-series"></h2><p id="l-more"></p></div>
-      </div>
-      <button id="burst"><svg viewBox="-50 -50 100 100" aria-hidden="true"><path/></svg><span></span></button>
-      <div id="edge"><canvas id="spines" role="slider" tabindex="0" aria-label="Flick through the box"></canvas><button id="l-dots" class="ic" aria-label="Details"><svg viewBox="0 0 24 24" class="fill"><circle cx="5" cy="12" r="2.4"/><circle cx="12" cy="12" r="2.4"/><circle cx="19" cy="12" r="2.4"/></svg></button></div>
-    </div>
-  </section>
-
-  <section id="wall" hidden>
-    <div id="tools">
-      <input id="search" type="search" placeholder="Find a comic" aria-label="Find a comic" autocomplete="off">
-      <select id="sort" aria-label="Order"><option value="read">Last read</option><option value="name">A to Z</option><option value="added">Newest</option></select>
-    </div>
-    <div id="shelves"></div>
-  </section>
+  <input id="search" type="search" placeholder="Search" aria-label="Search your comics" autocomplete="off" hidden>
+  <section id="now" hidden></section>
+  <div id="shelves"></div>
 </main>
 
 <div id="tray" role="status" hidden></div>
-<div id="drop" hidden>Drop them in</div>
+<div id="drop" hidden>Drop to add</div>
 
 <dialog id="details" aria-labelledby="details-title"></dialog>
 <dialog id="settings" aria-labelledby="settings-title">
-  <h2 id="settings-title">Settings</h2>
-  <label class="row"><input type="checkbox" id="set-whole"><span>Show the whole page first<small>In panel view, before its first panel</small></span></label>
-  <label class="row"><input type="checkbox" id="set-hide"><span>Hide the rest of the page<small>In panel view, show nothing but the panel</small></span></label>
-  <label class="row"><input type="checkbox" id="set-panel"><span>Open new comics in panel view</span></label>
-  <label class="row"><input type="checkbox" id="set-rtl"><span>New comics read right to left<small>For manga</small></span></label>
+  <h2 id="settings-title" tabindex="-1" autofocus>Settings</h2>
+  <label class="row"><span>Sort by</span><select id="sort"><option value="read">Last read</option><option value="name">Title</option><option value="added">Newest</option></select></label>
+  <label class="row"><span>Open in panel view</span><input type="checkbox" class="switch" id="set-panel"></label>
+  <label class="row"><span>Show the whole page first<small>Before the first panel</small></span><input type="checkbox" class="switch" id="set-whole"></label>
+  <label class="row"><span>Hide the rest of the page<small>In panel view</small></span><input type="checkbox" class="switch" id="set-hide"></label>
+  <label class="row"><span>Read right to left<small>For new comics</small></span><input type="checkbox" class="switch" id="set-rtl"></label>
   <div id="install"></div>
-  <button id="no-samples" class="text" hidden>Take the sample comics out</button>
   <p id="space"></p>
-  <button class="big" data-close>Done</button>
+  <button id="no-samples" class="plain" hidden>Remove sample comics</button>
+  <button class="main wide" data-close>Done</button>
 </dialog>
 
 <section id="reader" aria-label="Comic reader" hidden>
   <div id="stage"></div>
   <div id="hint" hidden>Swipe, or tap the sides, to move.<br>Tap the middle for controls.</div>
   <div class="bar above">
-    <button id="close" class="ic" aria-label="Back to your comics"><svg viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8"/></svg></button>
+    <button id="close" class="ic" aria-label="Back to library"><svg viewBox="0 0 24 24"><path d="M14.5 5l-7 7 7 7"/></svg></button>
     <div id="name"></div>
-    <button id="fix" class="ic" aria-label="Edit panels on this page"><svg viewBox="0 0 24 24"><path d="M4 20l1-5L16 4l4 4L9 19zM13 7l4 4"/></svg></button>
+    <button id="fix" class="ic" aria-label="Edit panels on this page"><svg viewBox="0 0 24 24"><path d="M4.5 4.5h15v15h-15zM4.5 11h15M12 11v8.5"/></svg></button>
   </div>
   <div class="bar below">
     <div id="strip" aria-label="Pages"></div>
     <div class="deck">
-      <button id="prev" class="ic" aria-label="Previous"><svg viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8"/></svg></button>
+      <button id="prev" class="sr" aria-label="Previous"></button>
       <div id="where" aria-live="polite"></div>
-      <div class="modes" role="group" aria-label="Reading view">
-        <button id="by-page"><svg viewBox="0 0 40 60" aria-hidden="true"></svg>Page</button>
-        <button id="by-panel"><svg viewBox="0 0 40 60" aria-hidden="true"></svg>Panel</button>
-      </div>
-      <button id="next" class="ic" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8"/></svg></button>
+      <div class="modes" role="group" aria-label="Reading view"><button id="by-page">Page</button><button id="by-panel">Panel</button></div>
+      <button id="next" class="sr" aria-label="Next"></button>
     </div>
   </div>
 </section>

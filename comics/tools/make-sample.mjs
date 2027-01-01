@@ -171,11 +171,10 @@ const issues = {
 };
 
 const font = f => `url(data:font/woff2;base64,${readFileSync(f).toString('base64')})`;
-const css = `<style>@font-face{font-family:BC;font-weight:900;src:${font('fonts/barlow-condensed-latin-900-italic.woff2')}}@font-face{font-family:BC;font-weight:700;src:${font('fonts/barlow-condensed-latin-700-normal.woff2')}}@font-face{font-family:SH;src:${font('tools/fonts/shrikhand-latin-400-normal.woff2')}}@font-face{font-family:BU;src:${font('tools/fonts/bungee-latin-400-normal.woff2')}}@font-face{font-family:PI;src:${font('tools/fonts/pirata-one-latin-400-normal.woff2')}}body{margin:0}svg{display:block}.c{font:700 1px BC;fill:${INK}}.x{font:900 1px BC}</style>`;
+const css = `<style>@font-face{font-family:BC;font-weight:900;src:${font('tools/fonts/barlow-condensed-latin-900-italic.woff2')}}@font-face{font-family:BC;font-weight:700;src:${font('tools/fonts/barlow-condensed-latin-700-normal.woff2')}}@font-face{font-family:SH;src:${font('tools/fonts/shrikhand-latin-400-normal.woff2')}}@font-face{font-family:BU;src:${font('tools/fonts/bungee-latin-400-normal.woff2')}}@font-face{font-family:PI;src:${font('tools/fonts/pirata-one-latin-400-normal.woff2')}}body{margin:0}svg{display:block}.c{font:700 1px BC;fill:${INK}}.x{font:900 1px BC}</style>`;
 const fix = s => s.replace(/<text([^>]*?)font-size="([\d.]+)"/g, '<text$1style="font-size:$2px"');
-// The icon: a long box seen from the front, with covers standing in it.
-const icon = pad => `<svg width="512" height="512" viewBox="0 0 512 512"><rect width="512" height="512" fill="#ffcf1f"/><g transform="translate(256 256) scale(${pad}) translate(-256 -256)"><g stroke="${INK}" stroke-width="14" stroke-linejoin="round"><path d="M150 46H362V300H150Z" fill="#8a4fc4"/><path d="M128 88H384V330H128Z" fill="#1fa4c4"/><path d="M104 134H408V400H104Z" fill="${RED}"/></g><clipPath id="ic"><path d="M111 141H401V320H111Z"/></clipPath><g clip-path="url(#ic)">${rays(256, 260, 300, 14, '#fff', .2)}${bot(256, 404, .86, { look: [0, -4] })}</g>
-  <path d="M52 300H460L446 470H66Z" fill="#fff" stroke="${INK}" stroke-width="14" stroke-linejoin="round"/><path d="M52 300H460L458 326H54Z" fill="#c9975c" stroke="${INK}" stroke-width="10" stroke-linejoin="round"/><rect x="186" y="366" width="140" height="48" rx="24" fill="${INK}"/></g></svg>`;
+// The icon: a page of three panels.
+const icon = pad => `<svg width="512" height="512" viewBox="0 0 512 512"><rect width="512" height="512" fill="#121212"/><g transform="translate(256 256) scale(${pad}) translate(-256 -256)" fill="#fff"><path d="M146 92H366V238H146ZM146 258H246V420H146ZM266 258H366V420H266Z"/></g></svg>`;
 
 const b = await chromium.launch();
 const shot = async (svg, w, h, opts) => { const p = await b.newPage({ viewport: { width: w, height: h } }); await p.setContent(css + svg); await p.evaluate(() => document.fonts.ready); await p.screenshot(opts); await p.close(); };

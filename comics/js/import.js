@@ -1,7 +1,6 @@
 // Turns files the person picks (.cbz, .cbr, .pdf or plain images) into stored issues.
 import * as db from './db.js';
 import { readZip } from './zip.js';
-import { tintOf } from './tint.js';
 
 const IMAGE = /\.(jpe?g|png|webp|gif|avif|bmp)$/i;
 const TYPES = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', avif: 'image/avif', bmp: 'image/bmp' };
@@ -131,7 +130,7 @@ async function store(name, source, size, progress, extra) {
     const wide = img.naturalWidth > img.naturalHeight * 1.2, w = wide ? img.naturalWidth / 2 : img.naturalWidth;
     await db.put('art', await shrink(img, { x: wide ? w : 0, y: 0, w, h: img.naturalHeight }, 480), [id, 'cover']);
     const info = Object.fromEntries(Object.entries(source.info || {}).filter(([, v]) => v));
-    const issue = { id, ...parseName(name), ...info, count: n, size, added: Date.now(), tint: tintOf(img), page: 0, panel: 0, ...extra };
+    const issue = { id, ...parseName(name), ...info, count: n, size, added: Date.now(), page: 0, panel: 0, ...extra };
     await db.put('issues', issue);
     return issue;
   } catch (e) {

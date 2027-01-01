@@ -1,11 +1,11 @@
 // Keeps the app itself on the phone so it opens with no connection.
 // Raise VERSION whenever any file below changes, or phones will keep the old one.
-const VERSION = 2;
+const VERSION = 3;
 const PREFIX = 'longbox-', CACHE = PREFIX + VERSION;
 const FILES = ['./', 'manifest.webmanifest', 'css/app.css',
-  ...['app', 'db', 'import', 'zip', 'panels', 'panels-worker', 'reader', 'editor', 'box', 'tint', 'rar-worker'].map(f => `js/${f}.js`),
+  ...['app', 'db', 'import', 'zip', 'panels', 'panels-worker', 'reader', 'editor', 'rar-worker'].map(f => `js/${f}.js`),
   ...['inflate.js', 'unrar.js', 'unrar.wasm', 'pdf.js', 'pdf.worker.js'].map(f => `vendor/${f}`),
-  ...['barlow-condensed-latin-600-normal', 'barlow-condensed-latin-700-normal', 'barlow-condensed-latin-900-italic', 'barlow-latin-400-normal', 'permanent-marker-latin-400-normal', 'barlow-latin-600-normal'].map(f => `fonts/${f}.woff2`),
+  ...['barlow-latin-400-normal', 'barlow-latin-600-normal'].map(f => `fonts/${f}.woff2`),
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE)

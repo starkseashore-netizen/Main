@@ -113,17 +113,10 @@ function label() {
   const s = slots.get(n), all = steps(s), end = n === issue.count;
   if (mode === 'panel' && s?.panels) p = p === 'first' ? 0 : p === 'last' ? all.length - 1 : Math.min(p, all.length - 1);
   const on = mode === 'panel' && all.length > 1 && typeof p === 'number', sub = on && (all[p] ? `Panel ${p + (all[0] ? 1 : 0)} of ${s.panels.length}` : 'Whole page');
-  $('where').replaceChildren(end ? 'The end' : `${n + 1} of ${issue.count}`, ...(sub ? [Object.assign(document.createElement('small'), { textContent: sub })] : []));
-  map(s, on ? all[p] : null); markStrip();
+  $('where').textContent = end ? 'The end' : `${n + 1} of ${issue.count}` + (sub ? `, ${sub.toLowerCase()}` : '');
+  markStrip();
   $('by-page').setAttribute('aria-pressed', mode === 'page'); $('by-panel').setAttribute('aria-pressed', mode === 'panel');
   $('fix').disabled = end || !s?.w;
-}
-
-// The two view buttons are small maps of this very page, with the panel on screen filled in.
-function map(s, on) {
-  const draw = (id, list) => { const g = $(id).querySelector('svg'); g.replaceChildren(...list.map(([r, hot]) => { const e = document.createElementNS('http://www.w3.org/2000/svg', 'rect'); for (const [k, v] of Object.entries({ x: r.x * 40, y: r.y * 60, width: r.w * 40, height: r.h * 60 })) e.setAttribute(k, v); if (hot) e.setAttribute('class', 'on'); return e; })); };
-  const full = { x: 0, y: 0, w: 1, h: 1 }, panels = s?.panels?.length ? s.panels : [full];
-  draw('by-page', [[full, mode === 'page']]); draw('by-panel', panels.map(r => [r, mode === 'panel' && (r === on || panels.length === 1)]));
 }
 
 // ---- the strip of pages -------------------------------------------------
@@ -145,7 +138,7 @@ function clearStrip() { watch?.disconnect(); urls.forEach(u => URL.revokeObjectU
 function markStrip() {
   const i = Math.min(n, issue.count - 1), b = thumbs[i]; if (!b || b.hasAttribute('aria-current')) return;
   thumbs[marked]?.removeAttribute('aria-current'); b.setAttribute('aria-current', 'page'); marked = i;
-  const strip = $('strip'); strip.scrollTo({ left: b.offsetLeft + 26 - strip.clientWidth / 2, behavior: root.classList.contains('quiet') || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  const strip = $('strip'); strip.scrollTo({ left: b.offsetLeft + b.offsetWidth / 2 - strip.clientWidth / 2, behavior: root.classList.contains('quiet') || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 }
 
 // ---- moving -------------------------------------------------------------
