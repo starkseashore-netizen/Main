@@ -2,7 +2,7 @@
 //   issues  id -> details and reading progress
 //   pages   [issue id, page number] -> image Blob
 //   panels  [issue id, page number] -> { list: [{x,y,w,h} as fractions of the page], edited }
-//   art     [issue id, 'cover' | 'resume'] -> small image Blob
+//   art     [issue id, 'cover' | 't' + page number] -> small image Blob
 //   meta    settings, and the id of an import in progress
 let opening;
 const open = () => opening ??= new Promise((ok, no) => {

@@ -13,12 +13,15 @@ function ask(data, W, H) {
   return new Promise((ok, no) => { waiting.set(++calls, { ok, no }); worker.postMessage({ id: calls, data, W, H }); });
 }
 
+// A cover is art with lettering on it, not panels, unless it is really laid out as a page.
+export const isCover = list => list.length < 3 || list.some(r => (r.x < .01) + (r.y < .01) + (r.x + r.w > .99) + (r.y + r.h > .99) > 2);
+
 export async function detect(img) {
   const k = Math.min(1, 900 / Math.max(img.naturalWidth, img.naturalHeight));
   const W = Math.round(img.naturalWidth * k), H = Math.round(img.naturalHeight * k);
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const x = c.getContext('2d', { willReadFrequently: true });
-  x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); x.drawImage(img, 0, 0, W, H);
+  x.imageSmoothingQuality = 'high'; x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); x.drawImage(img, 0, 0, W, H);
   const { data } = x.getImageData(0, 0, W, H);
   return ask(data, W, H).catch(() => find(data, W, H));
 }
@@ -30,12 +33,12 @@ export function find(px, W, H) {
   const { edge, others } = gutterColors(px, W, H);
   let best = null;
   for (const color of edge ? [edge, ...others] : others) {
-    const dark = color[0] + color[1] + color[2] < 200;
+    const dark = color[0] + color[1] + color[2] < 200, careful = dark ? 2 : 1;
     for (const [tol, reach] of dark ? [[16, 2], [30, 2], [46, 2], [16, 1], [30, 1], [16, 0]] : [[16, 1], [30, 1], [46, 1], [16, 0], [30, 0]]) {
       const got = attempt(px, W, H, color, tol, reach);
       // Without a matching page margin, overlapping "panels" are just shapes in a full-page drawing.
       if (got.rects.length < 2 || (color !== edge && got.overlap > .02)) continue;
-      if (!best || got.score > best.score + .002) best = got;
+      if (!best || got.score > best.score + (dark && reach < careful ? .04 : .002)) best = got;   // on dark pages the loose passes must clearly win
     }
     if (best) break;
   }
@@ -81,7 +84,7 @@ function attempt(px, W, H, [r, g, b], tol, reach) {
     }
     blobs.push(q);
   }
-  const big = q => (q.x1 - q.x0) * (q.y1 - q.y0) > N * .015 && q.x1 - q.x0 > W * .07 && q.y1 - q.y0 > H * .045;
+  const big = q => (q.x1 - q.x0) * (q.y1 - q.y0) > N * .022 && q.x1 - q.x0 > W * .09 && q.y1 - q.y0 > H * .055;
 
   // A speech balloon across a gutter joins two panels: cut along gutters that are mostly clear.
   let rects = [], small = [];

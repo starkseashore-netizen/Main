@@ -1,6 +1,7 @@
 // Turns files the person picks (.cbz, .cbr, .pdf or plain images) into stored issues.
 import * as db from './db.js';
 import { readZip } from './zip.js';
+import { tintOf } from './tint.js';
 
 const IMAGE = /\.(jpe?g|png|webp|gif|avif|bmp)$/i;
 const TYPES = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', avif: 'image/avif', bmp: 'image/bmp' };
@@ -130,7 +131,7 @@ async function store(name, source, size, progress, extra) {
     const wide = img.naturalWidth > img.naturalHeight * 1.2, w = wide ? img.naturalWidth / 2 : img.naturalWidth;
     await db.put('art', await shrink(img, { x: wide ? w : 0, y: 0, w, h: img.naturalHeight }, 480), [id, 'cover']);
     const info = Object.fromEntries(Object.entries(source.info || {}).filter(([, v]) => v));
-    const issue = { id, ...parseName(name), ...info, count: n, size, added: Date.now(), page: 0, panel: 0, ...extra };
+    const issue = { id, ...parseName(name), ...info, count: n, size, added: Date.now(), tint: tintOf(img), page: 0, panel: 0, ...extra };
     await db.put('issues', issue);
     return issue;
   } catch (e) {
@@ -159,13 +160,14 @@ export async function importFiles(files, { start, progress, done, fail }) {
       if (!many && job.kind_ === '7z') throw new Error('7-Zip comics are not supported. Save it as .cbz and add it again.');
       if (!many && !job.kind_) throw new Error('This is not a comic file. Add .cbz, .cbr, .pdf or images.');
       const source = many ? openImages(job) : await { zip: openZip, rar: openRar, pdf: openPdf }[job.kind_](job);
-      done(await store(name, source, many ? job.reduce((a, f) => a + f.size, 0) : job.size, progress));
+      await done(await store(name, source, many ? job.reduce((a, f) => a + f.size, 0) : job.size, progress));
     } catch (e) { console.error(e); fail(name, e.message || 'This file could not be opened.'); }
   }
 }
 
-export async function addSample() {
-  const files = [];
-  for (let i = 1; i <= 5; i++) { const r = await fetch(`sample/${i}.jpg`); if (!r.ok) throw new Error('sample'); files.push(new File([await r.blob()], `${i}.jpg`, { type: 'image/jpeg' })); }
-  return store('Moonkeeper 1.cbz', openImages(files), files.reduce((a, f) => a + f.size, 0), () => {}, { title: 'Sample issue', sample: true });
+const SAMPLES = [['road-hog-5', 'Road Hog 5', 2], ['captain-claw-3', 'Captain Claw 3', 2], ['ghost-noodle-1', 'Ghost Noodle 1', 2], ['moonkeeper-2', 'Moonkeeper 2', 2], ['moonkeeper-1', 'Moonkeeper 1', 5]];
+export async function addSamples() {
+  const load = async path => { const r = await fetch(path); if (!r.ok) throw new Error(path); return new File([await r.blob()], path, { type: 'image/jpeg' }); };
+  const sets = await Promise.all(SAMPLES.map(([dir, , n]) => Promise.all(Array.from({ length: n }, (_, i) => load(`sample/${dir}/${i + 1}.jpg`)))));
+  for (const [k, files] of sets.entries()) await store(SAMPLES[k][1] + '.cbz', openImages(files), files.reduce((a, f) => a + f.size, 0), () => {}, { sample: true });
 }

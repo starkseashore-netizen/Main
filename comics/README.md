@@ -6,6 +6,8 @@ app store.
 
 - **Adds** `.cbz`, `.cbr`, `.pdf`, or a set of images picked together as one issue.
 - **Stores** every issue on the device and groups them by series. Nothing is uploaded.
+- **The box:** covers stand in a long box. Pull one toward you to flick to the next, or slide along the
+  coloured spines. The app takes its colour from the comic in front. The grid button shows shop shelves with search.
 - **Page view:** swipe or tap the sides, pinch to zoom, double tap a panel to zoom to it.
 - **Panel view:** moves from panel to panel. Panels are found automatically, and the button
   at the top right of the reader lets you move, add, delete or reorder them.
@@ -27,13 +29,15 @@ There is no build step. Run `npx serve comics` from the repository root and open
 
 | File | What it does |
 | --- | --- |
-| `js/app.js` | Library, search, details, settings |
+| `js/app.js` | Library, shelves, search, details, settings |
+| `js/box.js` | The box of covers and the spines below it |
+| `js/tint.js` | Takes a colour from a cover, draws the halftone |
 | `js/reader.js` | Reading screen, touch, page and panel views |
 | `js/panels.js` | Finds panels and their reading order |
 | `js/editor.js` | Correcting panels by hand |
 | `js/import.js`, `js/zip.js`, `js/rar-worker.js` | Opening comic files |
 | `js/db.js` | On-device storage |
 | `sw.js` | Offline copy of the app. **Raise `VERSION` whenever any app file changes.** |
-| `tools/make-sample.mjs` | Draws the sample issue and the icons |
+| `tools/make-sample.mjs` | Draws the sample comics and the icons |
 
 Third-party code and fonts are listed in `vendor/NOTICES.md`.

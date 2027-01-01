@@ -1,8 +1,8 @@
 // The reading screen. One "camera" per page places it on screen; page view points it
 // at the whole page, panel view points it at one panel after another.
 import * as db from './db.js';
-import { detect, order } from './panels.js';
-import { shrink } from './import.js';
+import { detect, isCover, order } from './panels.js';
+import { shrink, loadImage } from './import.js';
 import { edit } from './editor.js';
 
 const $ = id => document.getElementById(id), root = $('reader'), stage = $('stage');
@@ -15,24 +15,18 @@ export async function open(it, s, h) {
   mode = it.mode || (s.panel ? 'panel' : 'page');
   n = it.finished ? 0 : Math.min(it.page || 0, it.count - 1); p = it.finished ? 'first' : it.panel || 'first'; free = false;
   $('name').textContent = h.label(it);
-  $('slider').max = it.count; $('slider').dir = it.rtl ? 'rtl' : 'ltr';
   $('prev').setAttribute('aria-label', it.rtl ? 'Next' : 'Previous'); $('next').setAttribute('aria-label', it.rtl ? 'Previous' : 'Next');
   root.hidden = false; root.classList.remove('quiet');
   if (!s.hinted) { $('hint').hidden = false; s.hinted = true; h.saveSettings(); }
-  measure(); show(false); keepAwake();
+  buildStrip(); measure(); show(false); keepAwake();
 }
 
 export async function close() {
   if (root.hidden) return;
   session++;
-  const s = slots.get(Math.min(n, issue.count - 1));
   await save();
-  if (s?.w && n < issue.count) {   // Remember the art on screen for the library's front panel.
-    const r = mode === 'panel' && typeof p === 'number' && steps(s)[p] || { x: 0, y: 0, w: 1, h: .45 };
-    await shrink(s.img, { x: r.x * s.w, y: r.y * s.h, w: r.w * s.w, h: r.h * s.h }, 1100).then(b => db.put('art', b, [issue.id, 'resume'])).catch(() => {});
-  } else if (n === issue.count) await db.del('art', [issue.id, 'resume']);
   for (const x of slots.values()) drop(x);
-  slots.clear(); root.hidden = true; lock?.release().catch(() => {}); lock = null;
+  slots.clear(); clearStrip(); root.hidden = true; lock?.release().catch(() => {}); lock = null;
 }
 
 // ---- pages on the stage -------------------------------------------------
@@ -70,7 +64,7 @@ async function load(s) {
 async function findPanels(s) {
   const key = [issue.id, s.i], mine = session;
   let rec = await db.get('panels', key);
-  if (!rec) { rec = { list: await detect(s.img), edited: false }; if (mine !== session) return; db.put('panels', rec, key).catch(() => {}); }
+  if (!rec) { rec = { list: await detect(s.img), edited: false }; if (s.i === 0 && isCover(rec.list)) rec.list = []; if (mine !== session) return; db.put('panels', rec, key).catch(() => {}); }
   if (mine !== session || s.gone) return;
   s.panels = rec.edited ? rec.list : order(rec.list, issue.rtl);
   if (s.i === n && !free && !drag) { settle(true); label(); } else if (s.i !== n) home(s);
@@ -118,10 +112,40 @@ function show(animate) {
 function label() {
   const s = slots.get(n), all = steps(s), end = n === issue.count;
   if (mode === 'panel' && s?.panels) p = p === 'first' ? 0 : p === 'last' ? all.length - 1 : Math.min(p, all.length - 1);
-  $('slider').value = Math.min(n + 1, issue.count);
-  $('where').textContent = end ? 'The end' : `Page ${n + 1} of ${issue.count}` + (mode === 'panel' && all.length > 1 && typeof p === 'number' ? (all[p] ? `, panel ${p + (all[0] ? 1 : 0)} of ${s.panels.length}` : ', whole page') : '');
+  const on = mode === 'panel' && all.length > 1 && typeof p === 'number', sub = on && (all[p] ? `Panel ${p + (all[0] ? 1 : 0)} of ${s.panels.length}` : 'Whole page');
+  $('where').replaceChildren(end ? 'The end' : `${n + 1} of ${issue.count}`, ...(sub ? [Object.assign(document.createElement('small'), { textContent: sub })] : []));
+  map(s, on ? all[p] : null); markStrip();
   $('by-page').setAttribute('aria-pressed', mode === 'page'); $('by-panel').setAttribute('aria-pressed', mode === 'panel');
   $('fix').disabled = end || !s?.w;
+}
+
+// The two view buttons are small maps of this very page, with the panel on screen filled in.
+function map(s, on) {
+  const draw = (id, list) => { const g = $(id).querySelector('svg'); g.replaceChildren(...list.map(([r, hot]) => { const e = document.createElementNS('http://www.w3.org/2000/svg', 'rect'); for (const [k, v] of Object.entries({ x: r.x * 40, y: r.y * 60, width: r.w * 40, height: r.h * 60 })) e.setAttribute(k, v); if (hot) e.setAttribute('class', 'on'); return e; })); };
+  const full = { x: 0, y: 0, w: 1, h: 1 }, panels = s?.panels?.length ? s.panels : [full];
+  draw('by-page', [[full, mode === 'page']]); draw('by-panel', panels.map(r => [r, mode === 'panel' && (r === on || panels.length === 1)]));
+}
+
+// ---- the strip of pages -------------------------------------------------
+
+let thumbs = [], watch, urls = [], queue = Promise.resolve(), marked = -1;
+function buildStrip() {
+  clearStrip(); const mine = session, strip = $('strip'), id = issue.id; strip.dir = issue.rtl ? 'rtl' : 'ltr';
+  watch = new IntersectionObserver(list => { for (const e of list) if (e.isIntersecting) { watch.unobserve(e.target); const b = e.target; queue = queue.then(() => mine === session && !root.classList.contains('quiet') ? thumb(id, b) : mine === session && watch.observe(b)).catch(console.error); } }, { root: strip, rootMargin: '0px 160px' });
+  thumbs = Array.from({ length: issue.count }, (_, i) => { const b = document.createElement('button'); b.textContent = i + 1; b.dataset.i = i; b.setAttribute('aria-label', `Page ${i + 1}`); b.onclick = () => { $('hint').hidden = true; go(i); }; return b; });
+  strip.replaceChildren(...thumbs); marked = -1; thumbs.forEach(b => watch.observe(b));
+}
+// Made once per page and kept, so the strip is instant the next time.
+async function thumb(id, b) {
+  const i = Number(b.dataset.i), key = [id, 't' + i]; let t = await db.get('art', key);
+  if (!t) { const page = await db.get('pages', [id, i]), img = page && await loadImage(page).catch(() => null); if (!img) return; t = await shrink(img, { x: 0, y: 0, w: img.naturalWidth, h: img.naturalHeight }, 130); await db.put('art', t, key); }
+  const img = new Image(), u = URL.createObjectURL(t); urls.push(u); img.alt = ''; img.src = u; b.append(img);
+}
+function clearStrip() { watch?.disconnect(); urls.forEach(u => URL.revokeObjectURL(u)); urls = []; thumbs = []; $('strip').replaceChildren(); }
+function markStrip() {
+  const i = Math.min(n, issue.count - 1), b = thumbs[i]; if (!b || b.hasAttribute('aria-current')) return;
+  thumbs[marked]?.removeAttribute('aria-current'); b.setAttribute('aria-current', 'page'); marked = i;
+  const strip = $('strip'); strip.scrollTo({ left: b.offsetLeft + 26 - strip.clientWidth / 2, behavior: root.classList.contains('quiet') || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 }
 
 // ---- moving -------------------------------------------------------------
@@ -152,7 +176,7 @@ function setMode(m) {
   // Panel view starts at the page's first panel.
   mode = m; p = 'first'; settle(true); label(); save();
 }
-const quiet = on => root.classList.toggle('quiet', on);
+const quiet = on => { root.classList.toggle('quiet', on); if (!on) for (const b of thumbs) if (!b.firstElementChild) { watch.unobserve(b); watch.observe(b); } };
 
 // ---- touch --------------------------------------------------------------
 
@@ -223,7 +247,7 @@ function tap(x, y) {
   const side = x < W * .28 ? -1 : x > W * .72 ? 1 : 0, now = performance.now();
   if (side && !free) { quiet(true); return step(side * (issue.rtl ? -1 : 1)); }
   if (lastTap && now - lastTap.t < 300 && Math.hypot(x - lastTap.x, y - lastTap.y) < 40) { clearTimeout(tapTimer); lastTap = null; return zoom(x, y); }
-  lastTap = { t: now, x, y }; tapTimer = setTimeout(() => root.classList.toggle('quiet'), 300);
+  lastTap = { t: now, x, y }; tapTimer = setTimeout(() => quiet(!root.classList.contains('quiet')), 300);
 }
 
 // Double tap: in on the panel under the finger, or back out.
@@ -254,7 +278,6 @@ stage.addEventListener('wheel', e => {
 const turn = d => () => step(d * (issue.rtl ? -1 : 1));
 $('prev').onclick = turn(-1); $('next').onclick = turn(1);
 $('by-page').onclick = () => setMode('page'); $('by-panel').onclick = () => setMode('panel');
-$('slider').oninput = e => { $('hint').hidden = true; go(e.target.value - 1); };
 $('fix').onclick = async () => {
   const s = slots.get(n); if (!s?.w) return;
   const mine = session, list = await edit(s.url, s.w / s.h, s.panels || [], async () => order(await detect(s.img), issue.rtl));
@@ -263,7 +286,7 @@ $('fix').onclick = async () => {
   s.panels = list; p = 'first'; settle(true); label();
 };
 addEventListener('keydown', e => {
-  if (root.hidden || !$('editor').hidden || e.target.type === 'range' || e.altKey || e.ctrlKey || e.metaKey) return;
+  if (root.hidden || !$('editor').hidden || e.altKey || e.ctrlKey || e.metaKey) return;
   const d = issue.rtl ? -1 : 1, act = { ArrowRight: () => step(d), ArrowLeft: () => step(-d), ArrowDown: () => step(1), ArrowUp: () => step(-1), PageDown: () => step(1), PageUp: () => step(-1), Escape: () => free ? settle(true) : hooks.exit(), p: () => setMode(mode === 'page' ? 'panel' : 'page') }[e.key]
     || (e.key === ' ' && e.target.tagName !== 'BUTTON' && (() => step(e.shiftKey ? -1 : 1)));
   if (act) { e.preventDefault(); act(); }
