@@ -1,0 +1,16 @@
+{
+  "name": "Longbox comic reader",
+  "short_name": "Longbox",
+  "description": "Keep your comics on your phone and read them page by page or panel by panel.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#a3dbea",
+  "theme_color": "#a3dbea",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
