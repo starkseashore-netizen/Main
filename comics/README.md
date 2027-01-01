@@ -28,6 +28,7 @@ There is no build step. Run `npx serve comics` from the repository root and open
 | File | What it does |
 | --- | --- |
 | `js/app.js` | Library, search, details, settings |
+| `js/look.js` | Light, dark or automatic colours |
 | `js/reader.js` | Reading screen, touch, page and panel views |
 | `js/panels.js` | Finds panels and their reading order |
 | `js/editor.js` | Correcting panels by hand |

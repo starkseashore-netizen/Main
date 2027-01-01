@@ -14,6 +14,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
+<script src="js/look.js"></script>
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
@@ -37,6 +38,7 @@
 <dialog id="details" aria-labelledby="details-title"></dialog>
 <dialog id="settings" aria-labelledby="settings-title">
   <h2 id="settings-title" tabindex="-1" autofocus>Settings</h2>
+  <div class="row"><span>Appearance</span><div class="seg" id="look" role="group" aria-label="Appearance"><button data-look="auto">Auto</button><button data-look="light">Light</button><button data-look="dark">Dark</button></div></div>
   <label class="row"><span>Sort by</span><select id="sort"><option value="read">Last read</option><option value="name">Title</option><option value="added">Newest</option></select></label>
   <label class="row"><span>Open in panel view</span><input type="checkbox" class="switch" id="set-panel"></label>
   <label class="row"><span>Show the whole page first<small>Before the first panel</small></span><input type="checkbox" class="switch" id="set-whole"></label>

@@ -116,6 +116,7 @@ for (const d of document.querySelectorAll('dialog')) d.addEventListener('click',
 async function dropSamples() { for (const i of issues.filter(i => i.sample)) { await db.removeIssue(i.id); forget(i.id); } await refresh(); }
 $('open-settings').onclick = () => {
   for (const k of ['whole', 'hide', 'panel', 'rtl']) $('set-' + k).checked = !!settings[k];
+  markLook();
   const at = $('install'); at.replaceChildren(); $('sort').value = settings.sort; $('no-samples').hidden = !issues.some(i => i.sample);
   if (framed) at.append(el('p', { textContent: 'This is the preview copy. Its comics stay in this browser only, and the browser may clear them.' }));
   else if (!standalone) at.append(prompt ? el('button', { className: 'main wide', textContent: 'Install on this phone', onclick: async () => { prompt.prompt(); prompt = null; at.replaceChildren(); } })
@@ -123,6 +124,8 @@ $('open-settings').onclick = () => {
   $('space').textContent = `${plural(issues.length, 'comic')}, about ${size(issues.reduce((a, i) => a + i.size, 0))}, stored on this device. Keep your original files: nothing here is backed up.`;
   $('settings').showModal();
 };
+const markLook = () => { for (const b of $('look').children) b.setAttribute('aria-pressed', b.dataset.look === (settings.look || 'auto')); };
+$('look').onclick = e => { const v = e.target.dataset.look; if (!v || e.target === $('look')) return; settings.look = v; window.look(v); markLook(); saveSettings(); };
 $('no-samples').onclick = async () => { await dropSamples(); $('settings').close(); };
 for (const k of ['whole', 'hide', 'panel', 'rtl']) $('set-' + k).onchange = e => { settings[k] = e.target.checked; saveSettings(); };
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt = e; });
@@ -162,6 +165,7 @@ addEventListener('drop', e => { e.preventDefault(); $('drop').hidden = true; add
 (async () => {
   try {
     settings = { ...settings, ...await db.get('meta', 'settings') };
+    window.look(settings.look);
     await cleanUp(); issues = await db.all('issues');
     // First visit, or a library that still only holds the original single sample.
     if (settings.samples !== 2) { const first = !settings.started || (issues.length === 1 && issues[0].sample); Object.assign(settings, { started: true, samples: 2 }); await saveSettings(); if (first) { for (const i of issues) await db.removeIssue(i.id); await addSamples().catch(console.error); } }
